@@ -6814,42 +6814,40 @@ function pmMapaSVGLinha(itens, sel) {
 // do lugar e ficam empilhados ao lado da linha, cada um com um fio até o ponto real — dá para tocar em cada um
 function pmMapaPinosSeparados(marcas, sel) {
   const PERTO = 70, PASSO = 80;
-  const grupos = [];
-  marcas.forEach(m => {
-    const g = grupos.find(gr => gr.some(o => Math.hypot(o.x - m.x, o.y - m.y) < PERTO));
-    if (g) g.push(m); else grupos.push([m]);
-  });
-  // junta grupos que ficaram encostados depois de crescer
-  for (let mudou = true; mudou;) {
-    mudou = false;
-    for (let a = 0; a < grupos.length && !mudou; a++) for (let b = a + 1; b < grupos.length && !mudou; b++) {
-      if (grupos[a].some(p => grupos[b].some(q => Math.hypot(p.x - q.x, p.y - q.y) < PERTO))) { grupos[a] = grupos[a].concat(grupos[b]); grupos.splice(b, 1); mudou = true; }
-    }
-  }
-  const dim = i => sel != null && sel !== i ? ' dim' : '';
-  let out = '';
-  grupos.forEach(gr => {
-    if (gr.length === 1) {
-      const m = gr[0];
-      out += pmMapaPinoGrande(m.x, m.y, m.f, m.i, sel) + `<text x="${m.x + 34}" y="${m.y + 10}" class="pm-mp-lab big halo${dim(m.i)}">${pmEsc(m.rot)}</text>`;
-      return;
-    }
-    // em coluna, à direita do ponto mais à direita do grupo, na ordem do mapa (de cima para baixo)
+  const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+  // posição final de cada pino de um grupo: sozinho fica no lugar; em grupo, vira uma coluna ao lado
+  const posicionar = gr => {
+    if (gr.length === 1) return [{ m: gr[0], x: gr[0].x, y: gr[0].y }];
     gr.sort((a, b) => a.y - b.y || a.x - b.x);
     const cx = Math.max(...gr.map(m => m.x)) + 78;
     const my = gr.reduce((t, m) => t + m.y, 0) / gr.length;
     let y0 = my - (gr.length - 1) * PASSO / 2;
     y0 = Math.max(190, Math.min(1240 - (gr.length - 1) * PASSO, y0));
-    gr.forEach((m, k) => {
-      const py = y0 + k * PASSO;
-      out += `<path d="M${m.x.toFixed(1)} ${m.y.toFixed(1)} L${cx.toFixed(1)} ${py.toFixed(1)}" class="pm-mp-fio${dim(m.i)}"/><circle cx="${m.x.toFixed(1)}" cy="${m.y.toFixed(1)}" r="6" class="pm-mp-ancora st-${m.f.status}${dim(m.i)}"/>`;
-    });
-    gr.forEach((m, k) => {
-      const py = y0 + k * PASSO;
-      out += pmMapaPinoGrande(cx, py, m.f, m.i, sel) + `<text x="${cx + 34}" y="${py + 10}" class="pm-mp-lab big halo${dim(m.i)}">${pmEsc(m.rot)}</text>`;
+    return gr.map((m, k) => ({ m, x: cx, y: y0 + k * PASSO }));
+  };
+  // começa com um grupo por frente e vai juntando enquanto algum pino (ou ponto real) encostar em outro
+  let grupos = marcas.map(m => [m]);
+  for (let volta = 0; volta < 20; volta++) {
+    const pos = grupos.map(posicionar);
+    let junta = null;
+    for (let a = 0; a < grupos.length && !junta; a++) for (let b = a + 1; b < grupos.length && !junta; b++) {
+      const pa = pos[a], pb = pos[b];
+      const bate = pa.some(p => pb.some(q => dist(p, q) < PERTO || dist(p.m, q.m) < PERTO || dist(p, q.m) < PERTO * .6 || dist(p.m, q) < PERTO * .6));
+      if (bate) junta = [a, b];
+    }
+    if (!junta) break;
+    grupos[junta[0]] = grupos[junta[0]].concat(grupos[junta[1]]);
+    grupos.splice(junta[1], 1);
+  }
+  const dim = i => sel != null && sel !== i ? ' dim' : '';
+  let fios = '', pinos = '';
+  grupos.forEach(gr => {
+    posicionar(gr).forEach(({ m, x, y }) => {
+      if (gr.length > 1) fios += `<path d="M${m.x.toFixed(1)} ${m.y.toFixed(1)} L${x.toFixed(1)} ${y.toFixed(1)}" class="pm-mp-fio${dim(m.i)}"/><circle cx="${m.x.toFixed(1)}" cy="${m.y.toFixed(1)}" r="6" class="pm-mp-ancora st-${m.f.status}${dim(m.i)}"/>`;
+      pinos += pmMapaPinoGrande(x, y, m.f, m.i, sel) + `<text x="${x + 34}" y="${y + 10}" class="pm-mp-lab big halo${dim(m.i)}">${pmEsc(m.rot)}</text>`;
     });
   });
-  return out;
+  return fios + pinos;
 }
 
 function pmMapaPinoGrande(x, y, f, i, sel) {
