@@ -11,7 +11,7 @@
 
    Para forçar todo mundo a baixar tudo de novo, troque a VERSAO.
    ============================================================ */
-const VERSAO = 'pm-v1';
+const VERSAO = 'pm-v2'; // v2: corrige abrir versão antiga do app quando a internet demora
 const CACHE_APP = `${VERSAO}-app`;
 const CACHE_EXTRA = `${VERSAO}-extra`;
 
@@ -47,18 +47,25 @@ self.addEventListener('activate', event => {
   })());
 });
 
-// internet primeiro (com limite de tempo); sem resposta, usa o guardado
+// internet primeiro (com limite de tempo); sem resposta, usa o guardado.
+// ✅ a versão nova é guardada SEMPRE em './index.html' (e em './'), mesmo quando chega depois do
+// limite de tempo — antes, a cópia de './' ficava velha e às vezes abria o app antigo.
 async function redePrimeiro(req) {
   const cache = await caches.open(CACHE_APP);
-  try {
-    const resp = await Promise.race([
-      fetch(req),
-      new Promise((_, rej) => setTimeout(() => rej(new Error('demorou')), 6000)),
-    ]);
-    if (resp && resp.ok) cache.put(req.mode === 'navigate' ? './index.html' : req, resp.clone());
+  const daRede = fetch(req, { cache: 'no-cache' }).then(async resp => {
+    if (resp && resp.ok && resp.type === 'basic') {
+      await cache.put('./index.html', resp.clone());
+      await cache.put('./', resp.clone());
+    }
     return resp;
+  });
+  try {
+    const resp = await Promise.race([daRede, new Promise((_, rej) => setTimeout(() => rej(new Error('demorou')), 8000))]);
+    if (resp && resp.ok) return resp;
+    throw new Error('resposta ' + (resp && resp.status));
   } catch (e) {
-    return (await cache.match(req, { ignoreSearch: true })) || (await cache.match('./index.html')) || Response.error();
+    daRede.catch(() => {});
+    return (await cache.match('./index.html')) || (await cache.match(req, { ignoreSearch: true })) || daRede.catch(() => Response.error());
   }
 }
 
