@@ -2637,6 +2637,45 @@ body.tema-escuro .pm-cm-prox{ background:#3A2620; }
   #heroCrono > .pm-hero-title, #heroCrono > .pm-hero-meta{ display:none !important; }
   .pm-cr-mapa #buscaCronoCritico, .pm-cr-marcos #buscaCronoCritico{ display:block !important; }
 }
+/* ✅ CELULAR COMPACTO: a parte de cima ocupa menos, para o mapa ficar maior e proporcional às letras */
+@media screen and (max-width:1023.98px){
+  .pm-topbar{ padding:6px 8px 4px 14px; }
+  .pm-topbar .pm-logo{ height:32px; }
+  .pm-topbar .pm-icon-btn{ width:36px; height:36px; }
+  .pm .caixaBusca{ margin:2px 12px 10px; }
+  .pm .caixaBusca input{ height:40px; border-radius:12px; font-size:14px; padding:0 14px; }
+  .pm .caixaBusca .btnBusca{ width:40px; min-width:40px; height:40px; border-radius:12px; }
+  .pm .caixaBusca .btnBusca svg{ width:18px; height:18px; }
+  .pm-chips{ padding:2px 12px 0; gap:6px; }
+  .pm-chips button{ height:32px; padding:0 12px; font-size:13px; }
+  .pm-fr-meta{ padding-top:6px !important; padding-bottom:6px !important; font-size:12px; }
+  .pm-cnt{ gap:6px; padding:0 12px 8px; }
+  .pm-cnt button{ padding:8px 12px; border-radius:14px; }
+  .pm-cnt b{ font-size:22px; }
+  .pm-cnt span{ font-size:11.5px; }
+  #heroCrono{ padding:10px 12px !important; border-radius:16px; }
+  #heroCrono .pm-eyebrow{ font-size:9.5px; letter-spacing:1.5px; }
+  #heroCrono .pm-hero-top{ margin-bottom:8px; }
+  .pm-seg button{ height:32px; font-size:12px; line-height:1.1; }
+  .pm-seg .pm-lbl-longo{ display:none; }
+  .pm-pg-strip button{ height:50px; border-radius:12px; }
+  .pm-pg-strip strong{ font-size:16px; }
+  .pm-pg-strip small, .pm-pg-strip em{ font-size:9.5px; }
+  .pm-pg-tit strong{ font-size:17px; }
+  .pm-pg-tit span{ font-size:12px; }
+  .pm-mp-zoom{ top:8px; left:8px; }
+  .pm-mp-zoom button{ height:28px; padding:0 10px; font-size:12px; }
+  .pm-mp-chips{ left:8px; right:8px; bottom:8px; flex-wrap:nowrap; }
+  .pm-mp-chip{ height:30px; padding:0 12px; font-size:12px; max-width:100%; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; display:block; line-height:30px; }
+  .pm-mp-chip i{ display:inline-block; vertical-align:middle; margin-right:6px; }
+  .pm-mp.pm-fit{ padding-top:40px !important; padding-bottom:42px !important; }
+  /* sem sobra para rolar: o fim da página encosta na barra de baixo */
+  #lista, #telaProximasSemanas, #telaCronograma{ padding-bottom:0 !important; min-height:0 !important; }
+  .pm{ padding-bottom:calc(var(--pm-nav-h, 72px) + 12px) !important; }
+}
+.pm-seg .pm-lbl-curto{ display:none; }
+@media screen and (max-width:1023.98px){ .pm-seg .pm-lbl-curto{ display:inline; } }
+
 /* ✅ MAPA DO TAMANHO DA TELA (altura calculada em pmAjustarMapas) */
 .pm-mp.pm-fit{ display:flex; flex-direction:column; box-sizing:border-box; }
 @media print, (max-width:1023.98px){ .pm-mp.pm-fit{ padding-top:46px; padding-bottom:50px; } }
@@ -4813,7 +4852,7 @@ function pmNoArvoreHTML(it, nivel, temFilhos, aberto, onclickAbrir, A, B, linhas
 
 function htmlHeroCronograma() {
   const aba = window.pmCrono.aba;
-  const tabs = [['mapa', 'Mês a mês'], ['geral', 'Cronograma'], ['critico', 'Caminho crítico'], ['marcos', 'Marcos']];
+  const tabs = [['mapa', 'Mês a mês'], ['geral', 'Cronograma'], ['critico', 'Caminho crítico', 'Crítico'], ['marcos', 'Marcos']];
   let extra = '';
 
   if (aba === 'geral') {
@@ -4861,7 +4900,7 @@ function htmlHeroCronograma() {
 
   return `
     <div class="pm-hero-top"><span class="pm-eyebrow">Cronograma geral${CRONOGRAMA_GERAL_INFO.corte ? ` · corte ${pmEsc(CRONOGRAMA_GERAL_INFO.corte)}` : ''}</span>${pmCompara() ? '<span class="pm-hero-pill">Pactuado com o cliente</span>' : ''}</div>
-    <div class="pm-seg" role="tablist">${tabs.map(([id, t]) => `<button role="tab" aria-selected="${aba === id}" onclick="mostrarAbaCronograma('${id}')">${t}</button>`).join('')}</div>
+    <div class="pm-seg" role="tablist">${tabs.map(([id, t, curto]) => `<button role="tab" aria-selected="${aba === id}" onclick="mostrarAbaCronograma('${id}')" aria-label="${t}">${curto ? `<span class="pm-lbl-longo">${t}</span><span class="pm-lbl-curto">${curto}</span>` : t}</button>`).join('')}</div>
     ${extra}`;
 }
 
@@ -4983,6 +5022,7 @@ function pmAjustarMapas() {
   const nav = document.getElementById('navInferior');
   let navH = 0;
   if (nav && !desk) { const r = nav.getBoundingClientRect(); if (r.height && r.top > H / 2) navH = r.height; }
+  document.documentElement.style.setProperty('--pm-nav-h', Math.round(navH || 72) + 'px');
   document.querySelectorAll('.pm-mp').forEach(mp => {
     if (!mp.offsetParent) return;
     // se estiver dentro de algo "grudado" (sticky), mede na posição normal
@@ -4999,7 +5039,7 @@ function pmAjustarMapas() {
     if (desk) { if (h < 380) h = Math.min(tela - 24, Math.max(380, tela - depois - 24)); h = Math.round(Math.max(320, h)); }
     // celular: o mapa ocupa só o que sobra da tela, para aparecer inteiro sem precisar descer
     // (se sobrar muito pouco, usa a tela quase toda, como antes)
-    else h = Math.round(h >= 240 ? h : tela - 24);
+    else { h -= (parseFloat(getComputedStyle(mp).marginBottom) || 0) + 1; h = Math.floor(h >= 240 ? h : tela - 24); }
     mp.classList.add('pm-fit');
     if (mp.style.height !== h + 'px') mp.style.height = h + 'px';
   });
