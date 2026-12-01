@@ -2759,6 +2759,9 @@ body.tema-escuro .pm-cnt button{ box-shadow:none; }
 body.tema-escuro .st-wait .pm-mp-ring{ background:conic-gradient(var(--mp-wait, #DCB866) var(--deg), rgba(255,255,255,.12) 0); }
 .st-wait .pm-mp-ring > span{ background:#B07E1A; } body.tema-escuro .st-wait .pm-mp-ring > span{ background:#3A3220; }
 body.tema-escuro{ --mp-wait:#DCB866; }
+.pm-mp-toda{ fill:var(--mp-ok); fill-opacity:.08; stroke:var(--mp-ok); stroke-width:2.5; stroke-dasharray:7 5; pointer-events:none; }
+.pm-mp-toda.st-late{ fill:var(--mp-late); stroke:var(--mp-late); } .pm-mp-toda.st-stop{ fill:var(--mp-stop); stroke:var(--mp-stop); } .pm-mp-toda.st-wait{ fill:var(--mp-wait, #C08A1E); stroke:var(--mp-wait, #C08A1E); }
+.pm-mp-toda.dim{ opacity:.35; }
 .pm-mp-fio{ stroke:var(--map-ink); stroke-width:2.5; stroke-dasharray:5 5; fill:none; opacity:.45; }
 .pm-mp-ancora{ fill:var(--mp-ok); stroke:var(--map-bg); stroke-width:2; }
 .pm-mp-ancora.st-late{ fill:var(--mp-late, #E8836B); } .pm-mp-ancora.st-stop{ fill:var(--mp-stop, #8EA9D8); } .pm-mp-ancora.st-wait{ fill:var(--mp-wait, #C08A1E); }
@@ -6677,7 +6680,10 @@ function pmMapaLocal(data) {
   if (ini('1.6.3.1.4.5') || tem(/trapezio/)) return { zona: 'est', slot: lado === 'c' ? 'trapC' : 'trapJ', area: 'Estação Oeste · Trapézio' };
   if (ini('1.6.3.1.4') || tem(/apendice/)) return { zona: 'est', slot: 'apendice', area: 'Estação Oeste · Apêndice' };
   if (ini('1.6.2') || tem(/estacao sul/)) return { zona: 'est', slot: tem(/osorio/) ? 'sulB' : 'sul', area: 'Estação Sul' };
-  if (ini('1.6.3') || tem(/estacao oeste|rebaixo/)) return { zona: 'est', slot: lado === 'j' ? 'oesteJ' : 'oesteC', area: 'Estação Oeste' + (lado === 'j' ? ' · Jd. Oceânico' : lado === 'c' ? ' · Carioca' : '') };
+  // sem lado (Carioca / Jd. Oceânico) no nome = a Estação Oeste toda (ex.: "1º Rebaixo - Estação Oeste")
+  if (ini('1.6.3') || tem(/estacao oeste|rebaixo/)) return lado
+    ? { zona: 'est', slot: lado === 'j' ? 'oesteJ' : 'oesteC', area: 'Estação Oeste · ' + (lado === 'j' ? 'Jd. Oceânico' : 'Carioca') }
+    : { zona: 'est', slot: 'oeste', area: 'Estação Oeste (toda)' };
   return { zona: 'sem', area: '' };
 }
 
@@ -6693,6 +6699,7 @@ const PM_MAPA_SLOTS = {
   sul:     { x: 110, y: 230, dx: 0, dy: 50, lado: 'l' },
   sulB:    { x: 110, y: 500, dx: 0, dy: 44, lado: 'l' },
   tunelVia:{ x: 250, y: 652, dx: 0, dy: 26, lado: 'r' },
+  oeste:   { x: 250, y: 222, dx: 0, dy: 40, lado: 'r' },
 };
 
 function pmMapaRotulo(nome, slot) {
@@ -6701,6 +6708,7 @@ function pmMapaRotulo(nome, slot) {
   if (slot === 'rabicho') s = s.replace(/^Rabicho\s*[-–]\s*/i, '');
   if (slot === 'apendice') s = s.replace(/^Ap[eê]ndice\s*[-–]\s*/i, '').replace(/\s*[-–]\s*Ap[eê]ndice$/i, '');
   if (slot === 'sul' || slot === 'sulB') s = s.replace(/^Esta[cç][aã]o Sul\s*[-–]\s*/i, '');
+  if (slot === 'oeste') { const n = s.replace(/\s*[-–]\s*Esta[cç][aã]o Oeste$/i, ''); return [n.length > 14 ? n.slice(0, 13) + '…' : n, 'estação toda']; }
   const palavras = s.replace(/\s*[-–]\s*/g, ' · ').split(' ').filter(Boolean);
   const linhas = [''];
   palavras.forEach(p => {
@@ -6755,6 +6763,8 @@ function pmMapaSVGEstacao(itens, sel) {
   Object.entries(porSlot).forEach(([slot, arr]) => {
     const s = PM_MAPA_SLOTS[slot]; if (!s) return;
     const n = arr.length, c0 = slot === 'interlig' ? -(n - 1) / 2 : 0;
+    // frente da Estação Oeste inteira: contorna o túnel todo na cor da situação
+    if (slot === 'oeste') { const it0 = arr[0]; pins += `<rect x="214" y="124" width="72" height="482" rx="12" class="pm-mp-toda st-${it0.f.status}${sel != null && !arr.some(a => a.i === sel) ? ' dim' : ''}"/>`; }
     arr.forEach((it, k) => {
       const x = s.x + s.dx * (c0 + k), y = s.y + s.dy * (c0 + k);
       pins += pmMapaPino(x, y, it.f, it.i, sel);
@@ -7584,7 +7594,8 @@ function pmProgLugar(descricao, numero) {
   if (ini('1.6.3.1.4.5') || tem(/trapezio|alargamento lado|lado (joc|crc)/)) return { chave: ini('1.6.3.1.4.5.2') || c ? 'trapC' : ini('1.6.3.1.4.5.1') || j ? 'trapJ' : 'trapC' };
   if (ini('1.6.3.1.4') || tem(/apendice|calota/)) return { chave: 'apendice' };
   if (tem(/alargamento/)) return { chave: c ? 'trapC' : j ? 'trapJ' : 'trapC' };
-  if (ini('1.6.2') || tem(/estacao sul/)) return { chave: tem(/osorio/) ? 'sulG' : tem(/uruguai/) ? 'sulU' : 'sul' };
+  // regularização / enchimento do invert da Estação Sul fica do lado Gen. Osório (igual à frente no mapa de Frentes)
+  if (ini('1.6.2') || tem(/estacao sul/)) return { chave: tem(/uruguai|\buru\b/) ? 'sulU' : tem(/osorio|\bgos\b|regularizacao|enchimento/) ? 'sulG' : 'sul' };
   if (ini('1.6.3') || tem(/estacao oeste|rebaixo|sentido/)) return { chave: c ? 'oesteC' : j ? 'oesteJ' : 'oeste' };
   return null;
 }
