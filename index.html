@@ -3841,8 +3841,9 @@ function conteudoVisaoGeralFrente(data) {
   let html = '';
 
   if (!porPrazo) {
-    html += data.Imagem
-      ? `<img src="${pmEsc(data.Imagem)}" alt="Foto da frente ${pmEsc(data.Nome)}" decoding="async" style="display:block;width:calc(100% - 24px);margin:14px 12px 0;border-radius:16px;background:var(--soft);min-height:80px">`
+    // ✅ foto do slide indicado na configuração das Metas tem prioridade sobre a do script antigo
+    html += (data.ImagemMetas || data.Imagem)
+      ? `<img src="${pmEsc(data.ImagemMetas || data.Imagem)}" alt="Foto da frente ${pmEsc(data.Nome)}" decoding="async" style="display:block;width:calc(100% - 24px);margin:14px 12px 0;border-radius:16px;background:var(--soft);min-height:80px">`
       : `<div class="pm-empty" style="margin-top:14px;text-align:center">Sem foto cadastrada ainda.</div>`;
     if (data.situacaoRecenteFoto) html += `<div style="margin:8px 20px 0;font-family:var(--f-mono);font-size:11px;color:var(--muted)">${pmEsc(data.situacaoRecenteFoto)}</div>`;
 
@@ -6370,7 +6371,9 @@ function pmClassificarFrente(data) {
   const etapas = data.Etapas || [];
   const aindaNaoComecou = etapas.length > 0 && etapas.every(et => normalizarTexto(et.Status) === 'a iniciar');
   const porPrazo = etapas.length > 0 && etapas.every(et => et.Unidade === '-');
-  const estaParalisada = data.Paralisada === true || data.Paralisada === 'true';
+  // ✅ paralisação marcada na aba "Paralisadas" da planilha de configuração (script automático)
+  if (data.ParalisadaManual === true && data.NotaParalisacaoManual) data.NotaParalisacao = data.NotaParalisacaoManual;
+  const estaParalisada = data.ParalisadaManual === true || data.Paralisada === true || data.Paralisada === 'true';
 
   let visivel = true;
   if (aindaNaoComecou) {
