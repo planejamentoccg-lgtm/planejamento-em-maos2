@@ -3132,8 +3132,12 @@ const firebaseConfig = {
 // ✅ registra o service worker — necessário pro navegador considerar o
 // app "instalável" de forma confiável (sem isso, o botão de instalar
 // aparece de forma inconsistente)
+// (o modo offline foi desligado: o sw.js atual não guarda nada e apaga o que o antigo guardou)
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(() => { /* ignora, não é crítico */ });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { /* ignora, não é crítico */ });
+}
+if (window.caches && caches.keys) {
+  caches.keys().then(ns => ns.forEach(n => caches.delete(n))).catch(() => {});
 }
 
 // ✅ INSTALAÇÃO DO APP — mostra um botão sempre visível em vez de
