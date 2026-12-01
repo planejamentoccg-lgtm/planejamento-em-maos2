@@ -1529,7 +1529,7 @@ body.tema-escuro .iconeIndicador{
 .calDiaSelecionado{ background:var(--accent); color:#fff; font-weight:600; }
 .calDiaIntervalo{ background:var(--paper-2); }
 
-#resultadoBuscaF, #resultadoBuscaS, #resultadoBuscaC, #resultadoBuscaCD, #resultadoBuscaFC{
+#resultadoBuscaF, #resultadoBuscaS, #resultadoBuscaC, #resultadoBuscaCG, #resultadoBuscaCD, #resultadoBuscaFC{
   position:relative;
   padding-top:4px;
 }
@@ -2631,6 +2631,11 @@ body.tema-escuro .pm-cm-prox{ background:#3A2620; }
   .pm-cr-mapa #heroCrono .pm-hero-title, .pm-cr-critico #heroCrono .pm-hero-title,
   .pm-cr-mapa #heroCrono > .pm-hero-meta, .pm-cr-critico #heroCrono > .pm-hero-meta{ display:none; }
   .pm-cr-mapa #heroCrono, .pm-cr-critico #heroCrono{ padding-top:14px; padding-bottom:14px; }
+  /* ✅ o quadro de cima fica igual em todas as abas (não "pula" ao trocar de aba):
+     mesma busca em cima, mesmo espaçamento, sem título */
+  #heroCrono{ padding-top:14px !important; padding-bottom:14px !important; }
+  #heroCrono > .pm-hero-title, #heroCrono > .pm-hero-meta{ display:none !important; }
+  .pm-cr-mapa #buscaCronoCritico, .pm-cr-marcos #buscaCronoCritico{ display:block !important; }
 }
 /* ✅ MAPA DO TAMANHO DA TELA (altura calculada em pmAjustarMapas) */
 .pm-mp.pm-fit{ display:flex; flex-direction:column; box-sizing:border-box; }
@@ -4821,9 +4826,8 @@ function htmlHeroCronograma() {
       const faltaFin = dFin ? Math.max(0, Math.round((dFin - pmHoje()) / 86400000)) : null;
       extra = `${dFin ? `<div class="pm-compara-hero">
           <span class="pm-hero-meta" style="font-family:var(--f-body);font-size:12px;color:var(--hero-label)">Conclusão final da obra</span>
-          <div class="pm-stats" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+          <div class="pm-stats" style="grid-template-columns:minmax(0,1fr)">
             <div class="pm-stat" style="margin:0;padding:0"><b style="font-size:26px">${pmFmtDMA(dFin)}</b><span>término previsto</span></div>
-            <div class="pm-stat ok" style="margin:0;padding:0"><b style="font-size:26px">${CRONOGRAMA_GERAL_INFO.percentualGeralObra}%</b><span>da obra concluída</span></div>
           </div>
           <span style="font-size:13px;color:var(--hero-label)">Faltam ${faltaFin} dias para a conclusão final.</span>
         </div>` : ''}
@@ -4856,9 +4860,7 @@ function htmlHeroCronograma() {
   }
 
   return `
-    <div class="pm-hero-top"><span class="pm-eyebrow">Cronograma geral</span><span class="pm-hero-pill">${pmCompara() ? 'Pactuado com o cliente' : `${CRONOGRAMA_GERAL_INFO.percentualGeralObra}% concluído`}</span></div>
-    <h1 class="pm-hero-title">${pmEsc(CRONOGRAMA_GERAL_INFO.titulo)}</h1>
-    ${CRONOGRAMA_GERAL_INFO.corte ? `<span class="pm-hero-meta" style="margin-top:-8px">corte em ${pmEsc(CRONOGRAMA_GERAL_INFO.corte)}${pmCompara() ? ' · tendência × pactuado' : ''}</span>` : ''}
+    <div class="pm-hero-top"><span class="pm-eyebrow">Cronograma geral${CRONOGRAMA_GERAL_INFO.corte ? ` · corte ${pmEsc(CRONOGRAMA_GERAL_INFO.corte)}` : ''}</span>${pmCompara() ? '<span class="pm-hero-pill">Pactuado com o cliente</span>' : ''}</div>
     <div class="pm-seg" role="tablist">${tabs.map(([id, t]) => `<button role="tab" aria-selected="${aba === id}" onclick="mostrarAbaCronograma('${id}')">${t}</button>`).join('')}</div>
     ${extra}`;
 }
@@ -4994,8 +4996,10 @@ function pmAjustarMapas() {
     if (st) st.style.position = velho;
     const tela = desk ? H - 28 : H - navH - 12;
     let h = tela - topo - depois;
-    if (h < 380) h = Math.min(tela - 24, Math.max(380, tela - depois - 24));
-    h = Math.round(Math.max(320, h));
+    if (desk) { if (h < 380) h = Math.min(tela - 24, Math.max(380, tela - depois - 24)); h = Math.round(Math.max(320, h)); }
+    // celular: o mapa ocupa só o que sobra da tela, para aparecer inteiro sem precisar descer
+    // (se sobrar muito pouco, usa a tela quase toda, como antes)
+    else h = Math.round(h >= 240 ? h : tela - 24);
     mp.classList.add('pm-fit');
     if (mp.style.height !== h + 'px') mp.style.height = h + 'px';
   });
@@ -5016,6 +5020,10 @@ function pmAjustarMapas() {
   let pend = false;
   const agendar = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; try { pmAjustarMapas(); } catch (e) {} }); };
   window.addEventListener('resize', agendar);
+  // fontes e imagens mudam a altura do que está acima do mapa sem "mexer" na página: mede de novo
+  try { document.fonts && document.fonts.ready.then(agendar); } catch (e) {}
+  window.addEventListener('load', agendar);
+  try { new ResizeObserver(agendar).observe(document.documentElement); } catch (e) {}
   const ligar = () => { try { new MutationObserver(agendar).observe(document.body, { childList: true, subtree: true }); } catch (e) {} agendar(); };
   if (document.body) ligar(); else document.addEventListener('DOMContentLoaded', ligar);
 })();
